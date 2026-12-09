@@ -1,10 +1,18 @@
 <script lang="ts">
   import { readText, writeText, noteTitle, type DriveItem } from '../lib/drive';
   import { vault } from '../lib/vault.svelte';
+  import { render } from '../lib/markdown';
+  import { untrack } from 'svelte';
 
-  let { note }: { note: DriveItem } = $props();
+  let { note, ontag }: { note: DriveItem; ontag: (tag: string) => void } = $props();
 
   type Status = 'carregando' | 'salvo' | 'alterado' | 'salvando' | 'erro';
+  type Mode = 'editar' | 'ver' | 'dividir';
+
+  const wide = () => window.matchMedia('(min-width: 1000px)').matches;
+  const storedMode = localStorage.getItem('lmnotes.mode') as Mode | null;
+  let mode = $state<Mode>(storedMode && (storedMode !== 'dividir' || wide()) ? storedMode : wide() ? 'dividir' : 'editar');
+
   let content = $state('');
   let saved = '';
   let status = $state<Status>('carregando');
@@ -12,32 +20,39 @@
   let title = $state('');
   let timer: ReturnType<typeof setTimeout> | undefined;
   let loadSeq = 0;
+  // Id da nota carregada no editor (o componente é recriado a cada nota).
+  const noteId = untrack(() => note.id);
 
-  // Recarrega quando outra nota é aberta.
+  void load();
+
   $effect(() => {
-    const id = note.id;
+    // Mantém o título em dia se a nota for renomeada.
     title = noteTitle(note);
-    void load(id);
-    return () => {
-      // Salva o que estava pendente antes de trocar de nota.
-      if (timer) {
-        clearTimeout(timer);
-        timer = undefined;
-        if (content !== saved) void writeText(id, content);
-      }
-    };
   });
 
-  async function load(id: string) {
+  $effect(() => () => {
+    // Ao trocar de nota, salva o que estava pendente.
+    if (timer) {
+      clearTimeout(timer);
+      if (content !== saved) void persist(content);
+    }
+  });
+
+  async function load() {
     const seq = ++loadSeq;
-    status = 'carregando';
+    const cached = vault.contents[noteId];
+    if (cached !== undefined) {
+      content = saved = cached;
+      status = 'salvo';
+    }
     try {
-      const text = await readText(id);
-      if (seq !== loadSeq) return;
+      const text = await readText(noteId);
+      if (seq !== loadSeq || content !== saved) return; // usuário já começou a editar
       content = saved = text;
+      vault.setContent(vault.items[noteId] ?? note, text);
       status = 'salvo';
     } catch (e) {
-      if (seq !== loadSeq) return;
+      if (seq !== loadSeq || cached !== undefined) return;
       status = 'erro';
       errorMsg = (e as Error).message;
     }
@@ -47,6 +62,12 @@
     status = 'alterado';
     clearTimeout(timer);
     timer = setTimeout(save, 1500); // salvamento automático
+  }
+
+  async function persist(text: string) {
+    const updated = await writeText(noteId, text);
+    vault.upsert(updated);
+    vault.setContent(updated, text);
   }
 
   async function save() {
@@ -59,7 +80,7 @@
     const snapshot = content;
     status = 'salvando';
     try {
-      await writeText(note.id, snapshot);
+      await persist(snapshot);
       saved = snapshot;
       status = content === saved ? 'salvo' : 'alterado';
     } catch (e) {
@@ -95,6 +116,32 @@
     timer = undefined;
     await vault.trashItem(note);
   }
+
+  function setMode(m: Mode) {
+    mode = m;
+    localStorage.setItem('lmnotes.mode', m);
+  }
+
+  const html = $derived(mode === 'editar' ? '' : render(content, (t) => vault.byTitle.has(t.toLowerCase())));
+
+  const backlinks = $derived.by(() => {
+    const me = noteTitle(note).toLowerCase();
+    return vault.notes.filter((n) => n.id !== note.id && vault.meta[n.id]?.links.includes(me));
+  });
+
+  const tags = $derived(vault.meta[note.id]?.tags ?? []);
+
+  function onPreviewClick(e: MouseEvent) {
+    const a = (e.target as HTMLElement).closest('a');
+    if (!a) return;
+    if (a.classList.contains('wikilink')) {
+      e.preventDefault();
+      void save().then(() => vault.openByTitle(a.dataset.note ?? ''));
+    } else if (a.classList.contains('tag')) {
+      e.preventDefault();
+      ontag(a.dataset.tag ?? '');
+    }
+  }
 </script>
 
 <svelte:window onkeydown={onKey} />
@@ -111,15 +158,46 @@
     <span class="status status-{status}" title={status === 'erro' ? errorMsg : ''}>
       {status === 'erro' ? 'erro ao salvar' : status}
     </span>
-    <button class="ghost" onclick={save} disabled={status === 'salvo'}>Salvar</button>
+    <div class="modes" role="group" aria-label="Modo de exibição">
+      <button class:on={mode === 'editar'} onclick={() => setMode('editar')} title="Editar">✏️</button>
+      <button class:on={mode === 'ver'} onclick={() => setMode('ver')} title="Visualizar">👁</button>
+      <button class="wide-only" class:on={mode === 'dividir'} onclick={() => setMode('dividir')} title="Lado a lado">◫</button>
+    </div>
     <button class="ghost danger" onclick={remove} title="Mover para a lixeira">🗑</button>
   </header>
   {#if status === 'erro'}<p class="error">{errorMsg}</p>{/if}
-  <textarea
-    bind:value={content}
-    oninput={onInput}
-    disabled={status === 'carregando'}
-    placeholder="Escreva em Markdown…"
-    spellcheck="true"
-  ></textarea>
+  <div class="panes mode-{mode}">
+    {#if mode !== 'ver'}
+      <textarea
+        bind:value={content}
+        oninput={onInput}
+        disabled={status === 'carregando'}
+        placeholder="Escreva em Markdown… Use #tags e [[Nome da nota]] para ligar notas."
+        spellcheck="true"
+      ></textarea>
+    {/if}
+    {#if mode !== 'editar'}
+      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+      <article class="preview" onclick={onPreviewClick}>
+        {@html html}
+        {#if tags.length || backlinks.length}
+          <footer class="note-foot">
+            {#if tags.length}
+              <div class="tags">
+                {#each tags as t (t)}<button class="tag" onclick={() => ontag(t)}>#{t}</button>{/each}
+              </div>
+            {/if}
+            {#if backlinks.length}
+              <h4>Notas que apontam para esta ({backlinks.length})</h4>
+              <ul>
+                {#each backlinks as b (b.id)}
+                  <li><button class="link" onclick={() => vault.open(b)}>{noteTitle(b)}</button></li>
+                {/each}
+              </ul>
+            {/if}
+          </footer>
+        {/if}
+      </article>
+    {/if}
+  </div>
 </div>

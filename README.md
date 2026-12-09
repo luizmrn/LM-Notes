@@ -75,7 +75,10 @@ Outros comandos: `npm run build` (gera a versão final em `dist/`), `npm run che
 
 - [x] **Etapa 1:** login com Google, pasta `LM-Notes` no Drive, pastas, criar/editar/renomear notas
   com salvamento automático.
-- [ ] **Etapa 2:** editor Markdown com visualização, tags, links `[[nota]]` e busca por texto.
+- [x] **Etapa 2:** editor Markdown com visualização (editar, visualizar ou lado a lado), `#tags`
+  com aba própria, links `[[Nome da nota]]` (clicar num link para nota inexistente cria a nota),
+  "notas que apontam para esta" e busca por texto (Ctrl+K), sem diferenciar acentos. Na busca,
+  `#tag` filtra por tag e pode ser combinado com texto: `#trabalho orçamento`.
 - [ ] **Etapa 3:** cópia local para uso offline e sincronização com o Drive.
 - [ ] **Etapa 4:** anexos (PDF, imagens, câmera), app instalável no Android e publicação no
   GitHub Pages.
