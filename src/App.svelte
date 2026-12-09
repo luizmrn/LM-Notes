@@ -2,12 +2,36 @@
   import { onMount } from 'svelte';
   import FolderTree from './components/FolderTree.svelte';
   import Editor from './components/Editor.svelte';
+  import SearchResults from './components/SearchResults.svelte';
   import { vault } from './lib/vault.svelte';
   import { hasValidToken, isConfigured, requestToken, signOut, signedInBefore } from './lib/auth';
 
   let phase = $state<'login' | 'loading' | 'ready'>('login');
   let loginError = $state('');
   let sidebarOpen = $state(true);
+  let query = $state('');
+  let tab = $state<'pastas' | 'tags'>('pastas');
+  let searchInput: HTMLInputElement | undefined = $state();
+
+  const isMobile = () => window.matchMedia('(max-width: 760px)').matches;
+  const closeOnMobile = () => {
+    if (isMobile()) sidebarOpen = false;
+  };
+
+  function showTag(tag: string) {
+    query = '#' + tag;
+    sidebarOpen = true;
+  }
+
+  function onGlobalKey(e: KeyboardEvent) {
+    // Ctrl+K ou Ctrl+Shift+F: buscar
+    if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || (e.shiftKey && e.key.toLowerCase() === 'f'))) {
+      e.preventDefault();
+      sidebarOpen = true;
+      searchInput?.focus();
+      searchInput?.select();
+    }
+  }
 
   async function start(selectAccount = false) {
     loginError = '';
@@ -29,16 +53,15 @@
 
   async function logout() {
     await signOut();
-    vault.root = null;
-    vault.children = {};
-    vault.openNote = null;
+    vault.reset();
     phase = 'login';
   }
 
   async function newNote() {
     try {
+      query = '';
       await vault.newNote();
-      if (window.matchMedia('(max-width: 760px)').matches) sidebarOpen = false;
+      closeOnMobile();
     } catch (e) {
       vault.error = (e as Error).message;
     }
@@ -61,13 +84,11 @@
   const currentFolderName = $derived.by(() => {
     const id = vault.currentFolderId;
     if (!id || id === vault.root?.id) return 'LM-Notes';
-    for (const list of Object.values(vault.children)) {
-      const f = list.find((i) => i.id === id);
-      if (f) return f.name;
-    }
-    return 'LM-Notes';
+    return vault.items[id]?.name ?? 'LM-Notes';
   });
 </script>
+
+<svelte:window onkeydown={onGlobalKey} />
 
 {#if phase !== 'ready'}
   <main class="login">
@@ -102,24 +123,53 @@
         <button class="primary small" onclick={newNote}>+ Nota</button>
         <button class="ghost small" onclick={newFolder}>+ Pasta</button>
       </div>
-      <p class="muted where">Criando em: <strong>{currentFolderName}</strong></p>
+      <div class="search">
+        <input
+          type="search"
+          placeholder="Buscar notas (Ctrl+K)"
+          bind:value={query}
+          bind:this={searchInput}
+          aria-label="Buscar notas por texto ou #tag"
+        />
+      </div>
       {#if vault.error}
         <p class="error">{vault.error} <button class="link" onclick={() => (vault.error = null)}>ok</button></p>
       {/if}
-      <nav class="tree-wrap">
-        {#if vault.root}
-          <FolderTree folderId={vault.root.id} onopen={() => {
-            if (window.matchMedia('(max-width: 760px)').matches) sidebarOpen = false;
-          }} />
-        {/if}
-      </nav>
+      {#if query.trim()}
+        <nav class="tree-wrap">
+          <SearchResults {query} onopen={closeOnMobile} />
+        </nav>
+      {:else}
+        <div class="tabs" role="tablist">
+          <button role="tab" aria-selected={tab === 'pastas'} class:on={tab === 'pastas'} onclick={() => (tab = 'pastas')}>Pastas</button>
+          <button role="tab" aria-selected={tab === 'tags'} class:on={tab === 'tags'} onclick={() => (tab = 'tags')}>Tags</button>
+        </div>
+        <nav class="tree-wrap">
+          {#if tab === 'pastas'}
+            <p class="muted where">Criando em: <strong>{currentFolderName}</strong></p>
+            {#if vault.root}
+              <FolderTree folderId={vault.root.id} onopen={closeOnMobile} />
+            {/if}
+          {:else}
+            <ul class="taglist">
+              {#each vault.tagCounts as [tag, count] (tag)}
+                <li><button class="row" onclick={() => showTag(tag)}><span class="name">#{tag}</span><span class="muted">{count}</span></button></li>
+              {:else}
+                <li class="muted small-note">
+                  {vault.pendingContent > 0 ? 'Carregando tags…' : 'Nenhuma tag ainda. Escreva #algo numa nota.'}
+                </li>
+              {/each}
+            </ul>
+          {/if}
+        </nav>
+      {/if}
     </aside>
     <button class="backdrop" aria-label="Fechar pastas" onclick={() => (sidebarOpen = false)}></button>
     <section class="content">
       <button class="menu ghost" onclick={() => (sidebarOpen = !sidebarOpen)} aria-label="Mostrar pastas">☰</button>
       {#if vault.openNote}
         {#key vault.openNote.id}
-          <Editor note={vault.openNote} />
+          <Editor note={vault.openNote} ontag={showTag} />
         {/key}
       {:else}
         <div class="placeholder muted">

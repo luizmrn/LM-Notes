@@ -17,5 +17,10 @@
     "typescript": "^6.0.3",
     "vite": "^8.4.2",
     "vite-plugin-pwa": "^2.0.0"
+  },
+  "dependencies": {
+    "dompurify": "^3.5.1",
+    "marked": "^18.4.1",
+    "minisearch": "^7.2.0"
   }
 }

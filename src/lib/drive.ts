@@ -107,6 +107,14 @@ export async function ensureRoot(): Promise<DriveItem> {
   return createFolder(ROOT_NAME, 'root');
 }
 
+/**
+ * Todos os arquivos e pastas que o app enxerga (com o escopo drive.file, só os
+ * que ele criou). Uma única listagem paginada, em vez de uma por pasta.
+ */
+export function listAll(): Promise<DriveItem[]> {
+  return list('trashed = false');
+}
+
 /** Itens diretamente dentro de uma pasta. */
 export function listChildren(folderId: string): Promise<DriveItem[]> {
   return list(`'${q(folderId)}' in parents and trashed = false`);
