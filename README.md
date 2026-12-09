@@ -47,7 +47,17 @@ tem acesso ao resto do seu Drive. Por isso, notas criadas fora do app (por exemp
 O ID do cliente não é segredo (ele aparece no navegador de qualquer forma), mas o `.env.local` fica
 fora do Git para facilitar trocar de credencial.
 
-## Rodando no computador
+## Versão publicada
+
+O app é publicado automaticamente em **https://luizmrn.github.io/LM-Notes/** a cada mudança na
+branch `main` (workflow `.github/workflows/deploy.yml`, que já contém o ID do cliente).
+
+Configuração única no GitHub: **Settings > Pages > Build and deployment > Source: GitHub Actions**.
+
+No Google Cloud, a origem `https://luizmrn.github.io` precisa estar em **Origens JavaScript
+autorizadas** do cliente OAuth.
+
+## Rodando no computador (opcional)
 
 Precisa do [Node.js](https://nodejs.org/) 20 ou mais novo.
 
