@@ -134,20 +134,39 @@ export async function readText(fileId: string): Promise<string> {
   return res.text();
 }
 
-/** Cria um arquivo .md com conteúdo (upload multipart). */
-export async function createNote(title: string, parentId: string, content = ''): Promise<DriveItem> {
-  const boundary = 'lmnotes' + Math.random().toString(36).slice(2);
-  const meta = { name: title + NOTE_EXT, parents: [parentId], mimeType: 'text/markdown' };
-  const body =
-    `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n` +
-    `--${boundary}\r\nContent-Type: text/markdown; charset=UTF-8\r\n\r\n${content}\r\n` +
-    `--${boundary}--`;
+/** Cria um arquivo com conteúdo (upload multipart). */
+export async function createFile(
+  name: string,
+  parentId: string,
+  content: Blob | string,
+  mimeType = 'text/markdown'
+): Promise<DriveItem> {
+  const meta = { name, parents: [parentId], mimeType };
+  const form = new FormData();
+  form.append('metadata', new Blob([JSON.stringify(meta)], { type: 'application/json; charset=UTF-8' }));
+  form.append(
+    'file',
+    typeof content === 'string' ? new Blob([content], { type: `${mimeType}; charset=UTF-8` }) : content
+  );
   const res = await request(`${UPLOAD}/files?uploadType=multipart&fields=${FIELDS}`, {
     method: 'POST',
-    headers: { 'Content-Type': `multipart/related; boundary=${boundary}` },
-    body
+    body: form
   });
   return res.json();
+}
+
+export function createNote(title: string, parentId: string, content = ''): Promise<DriveItem> {
+  return createFile(title + NOTE_EXT, parentId, content, 'text/markdown');
+}
+
+export async function getMeta(fileId: string): Promise<DriveItem & { trashed?: boolean }> {
+  const res = await request(`${API}/files/${encodeURIComponent(fileId)}?fields=${FIELDS},trashed`);
+  return res.json();
+}
+
+export async function readBlob(fileId: string): Promise<Blob> {
+  const res = await request(`${API}/files/${encodeURIComponent(fileId)}?alt=media`);
+  return res.blob();
 }
 
 /** Substitui o conteúdo de uma nota existente. */

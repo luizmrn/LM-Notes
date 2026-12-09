@@ -57,6 +57,15 @@ Configuração única no GitHub: **Settings > Pages > Build and deployment > Sou
 No Google Cloud, a origem `https://luizmrn.github.io` precisa estar em **Origens JavaScript
 autorizadas** do cliente OAuth.
 
+## Offline e sincronização
+
+- O indicador abaixo de "LM-Notes" mostra o estado: **Sincronizado**, **Alterações a enviar**,
+  **Offline** ou **Toque para sincronizar**.
+- O acesso ao Google dura cerca de 1 hora. Depois disso o app continua funcionando normalmente
+  com as notas do aparelho; para enviar ao Drive, toque no indicador (abre e fecha um popup
+  rápido do Google).
+- **Sair** apaga a cópia do aparelho (o Drive não é afetado).
+
 ## Rodando no computador (opcional)
 
 Precisa do [Node.js](https://nodejs.org/) 20 ou mais novo.
@@ -79,6 +88,9 @@ Outros comandos: `npm run build` (gera a versão final em `dist/`), `npm run che
   com aba própria, links `[[Nome da nota]]` (clicar num link para nota inexistente cria a nota),
   "notas que apontam para esta" e busca por texto (Ctrl+K), sem diferenciar acentos. Na busca,
   `#tag` filtra por tag e pode ser combinado com texto: `#trabalho orçamento`.
-- [ ] **Etapa 3:** cópia local para uso offline e sincronização com o Drive.
+- [x] **Etapa 3:** tudo fica guardado no aparelho (IndexedDB) e o app abre e edita sem internet.
+  As mudanças sobem para o Drive sozinhas quando a conexão volta (e a cada 5 minutos, ao voltar
+  para o app e logo depois de cada edição). Se a mesma nota mudou aqui e em outro aparelho, a
+  versão do Drive é mantida e a deste aparelho é salva como "Nota (conflito …)".
 - [ ] **Etapa 4:** anexos (PDF, imagens, câmera), app instalável no Android e publicação no
   GitHub Pages.
