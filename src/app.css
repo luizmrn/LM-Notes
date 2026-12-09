@@ -1,0 +1,86 @@
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff;
+  --bg-2: #f4f4f6;
+  --fg: #1f2937;
+  --muted: #6b7280;
+  --border: #e5e7eb;
+  --accent: #6366f1;
+  --accent-fg: #ffffff;
+  --danger: #dc2626;
+  --hover: #e8e8ee;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 16px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111827;
+    --bg-2: #1a2231;
+    --fg: #e5e7eb;
+    --muted: #9ca3af;
+    --border: #2d3748;
+    --hover: #243045;
+    --accent: #818cf8;
+    --accent-fg: #111827;
+    --danger: #f87171;
+  }
+}
+* { box-sizing: border-box; }
+html, body, #app { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--fg); }
+button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; }
+button:disabled { opacity: 0.5; cursor: default; }
+.primary { background: var(--accent); color: var(--accent-fg); padding: 0.55rem 1rem; border-radius: 8px; font-weight: 600; }
+.ghost { padding: 0.4rem 0.7rem; border-radius: 8px; border: 1px solid var(--border); }
+.ghost:hover:not(:disabled) { background: var(--hover); }
+.small { padding: 0.35rem 0.7rem; font-size: 0.9rem; }
+.link { color: var(--accent); text-decoration: underline; padding: 0; }
+.danger { color: var(--danger); }
+.muted { color: var(--muted); }
+.error { color: var(--danger); font-size: 0.9rem; }
+code { background: var(--bg-2); padding: 0 0.3em; border-radius: 4px; }
+
+.login { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.8rem; padding: 2rem; text-align: center; }
+.login h1 { margin: 0; }
+.login p { margin: 0; max-width: 28rem; }
+
+.layout { display: grid; grid-template-columns: 280px 1fr; height: 100%; }
+.sidebar { background: var(--bg-2); border-right: 1px solid var(--border); display: flex; flex-direction: column; min-height: 0; }
+.sidebar-head { display: flex; justify-content: space-between; align-items: center; padding: 0.7rem 0.7rem 0.3rem; }
+.vault-name { font-weight: 700; padding: 0.3rem 0.4rem; border-radius: 6px; }
+.vault-name.current { background: var(--hover); }
+.actions { display: flex; gap: 0.5rem; padding: 0.3rem 0.7rem; }
+.where { font-size: 0.8rem; margin: 0.3rem 0.8rem; }
+.sidebar .error { margin: 0.3rem 0.8rem; }
+.tree-wrap { overflow: auto; flex: 1; padding-bottom: 1rem; }
+.tree { list-style: none; margin: 0; padding: 0; }
+.row { display: flex; align-items: center; gap: 0.3rem; width: 100%; text-align: left; padding: 0.35rem 0.5rem; border-radius: 0; }
+.row:hover { background: var(--hover); }
+.row.active { background: var(--accent); color: var(--accent-fg); }
+.row.folder.current { font-weight: 600; }
+.row .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chev { width: 0.9rem; display: inline-block; color: var(--muted); }
+.empty { font-size: 0.85rem; padding: 0.2rem 0; }
+
+.content { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.menu { display: none; }
+.backdrop { display: none; }
+.placeholder { margin: auto; text-align: center; }
+
+.editor { display: flex; flex-direction: column; height: 100%; }
+.editor-head { display: flex; align-items: center; gap: 0.5rem; padding: 0.6rem 1rem; border-bottom: 1px solid var(--border); }
+.title { flex: 1; min-width: 0; font: inherit; font-size: 1.25rem; font-weight: 700; border: 0; background: none; color: inherit; outline: none; }
+.status { font-size: 0.8rem; color: var(--muted); white-space: nowrap; }
+.status-erro { color: var(--danger); }
+.editor .error { margin: 0.4rem 1rem; }
+.editor textarea { flex: 1; width: 100%; resize: none; border: 0; outline: none; padding: 1rem 1.2rem; background: var(--bg); color: var(--fg); font: 1rem/1.6 ui-monospace, 'SF Mono', Menlo, Consolas, monospace; }
+
+@media (max-width: 760px) {
+  .layout { grid-template-columns: 1fr; }
+  .sidebar { position: fixed; inset: 0 15% 0 0; z-index: 10; transform: translateX(-100%); transition: transform 0.2s; box-shadow: 0 0 24px rgba(0,0,0,0.3); }
+  .sidebar-open .sidebar { transform: none; }
+  .sidebar-open .backdrop { display: block; position: fixed; inset: 0; z-index: 9; background: rgba(0,0,0,0.35); }
+  .menu { display: block; position: absolute; top: 0.55rem; left: 0.5rem; z-index: 5; }
+  .editor-head { padding-left: 3.2rem; }
+  .placeholder { padding-top: 3rem; }
+}

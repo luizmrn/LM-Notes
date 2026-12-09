@@ -1,0 +1,81 @@
+# LM Notes
+
+Aplicativo pessoal de notas em Markdown, inspirado no Evernote e no Obsidian. Roda no navegador e
+pode ser instalado no Android como app (PWA). As notas ficam no **seu Google Drive** como arquivos
+`.md` comuns, que você pode abrir com qualquer editor.
+
+Tudo é gratuito: não há servidor, o app conversa direto com o Google Drive a partir do navegador.
+
+## Como as notas ficam no Drive
+
+```
+Meu Drive/
+  LM-Notes/                  pasta criada pelo app
+    Ideias.md                uma nota
+    Ideias.anexos/           anexos da nota "Ideias" (PDFs, imagens)
+    Trabalho/                pastas que você criar
+      Reunião.md
+```
+
+O app usa a permissão `drive.file`: ele só enxerga os arquivos e pastas que ele mesmo criou, e não
+tem acesso ao resto do seu Drive. Por isso, notas criadas fora do app (por exemplo, enviando um
+`.md` pelo site do Drive) não aparecem nele.
+
+## Configuração única: credencial do Google (grátis, ~5 minutos)
+
+1. Abra o [Google Cloud Console](https://console.cloud.google.com/) com a sua conta Google e crie
+   um projeto (por exemplo, `LM Notes`). Não é preciso ativar cobrança.
+2. Em **APIs e serviços > Biblioteca**, procure **Google Drive API** e clique em **Ativar**.
+3. Abra **Google Auth Platform** (menu > APIs e serviços > Tela de consentimento OAuth) e clique em
+   **Começar**:
+   - Nome do app: `LM Notes`; e-mail de suporte: o seu.
+   - Público-alvo: **Externo**.
+   - Conclua o assistente.
+4. Em **Público-alvo**, deixe o status em **Teste** e adicione o seu e-mail em **Usuários de teste**.
+   (No modo teste só os e-mails listados conseguem entrar, o que é perfeito para uso pessoal.)
+5. Em **Clientes**, clique em **Criar cliente**:
+   - Tipo: **Aplicativo da Web**.
+   - **Origens JavaScript autorizadas**: adicione `http://localhost:5173` (para testar no
+     computador) e, quando publicarmos na etapa 4, `https://luizmrn.github.io`.
+   - Não precisa de URI de redirecionamento.
+6. Copie o **ID do cliente** (termina em `.apps.googleusercontent.com`).
+7. Na pasta do projeto, copie `.env.example` para `.env.local` e cole o ID:
+   ```
+   VITE_GOOGLE_CLIENT_ID=SEU-ID.apps.googleusercontent.com
+   ```
+
+O ID do cliente não é segredo (ele aparece no navegador de qualquer forma), mas o `.env.local` fica
+fora do Git para facilitar trocar de credencial.
+
+## Versão publicada
+
+O app é publicado automaticamente em **https://luizmrn.github.io/LM-Notes/** a cada mudança na
+branch `main` (workflow `.github/workflows/deploy.yml`, que já contém o ID do cliente).
+
+Configuração única no GitHub: **Settings > Pages > Build and deployment > Source: GitHub Actions**.
+
+No Google Cloud, a origem `https://luizmrn.github.io` precisa estar em **Origens JavaScript
+autorizadas** do cliente OAuth.
+
+## Rodando no computador (opcional)
+
+Precisa do [Node.js](https://nodejs.org/) 20 ou mais novo.
+
+```bash
+npm install
+npm run dev        # abre em http://localhost:5173
+```
+
+Na primeira vez, o Google mostra o aviso "O Google não verificou este app". Isso é normal para
+apps em modo teste: clique em **Continuar**.
+
+Outros comandos: `npm run build` (gera a versão final em `dist/`), `npm run check` (verifica tipos).
+
+## Roteiro
+
+- [x] **Etapa 1:** login com Google, pasta `LM-Notes` no Drive, pastas, criar/editar/renomear notas
+  com salvamento automático.
+- [ ] **Etapa 2:** editor Markdown com visualização, tags, links `[[nota]]` e busca por texto.
+- [ ] **Etapa 3:** cópia local para uso offline e sincronização com o Drive.
+- [ ] **Etapa 4:** anexos (PDF, imagens, câmera), app instalável no Android e publicação no
+  GitHub Pages.
