@@ -1,12 +1,13 @@
 <script lang="ts">
   import { vault } from '../lib/vault.svelte';
   import { snippet } from '../lib/search';
-  import { noteTitle, type DriveItem } from '../lib/drive';
+  import { noteTitle } from '../lib/drive';
+  import type { Entry } from '../lib/vault.svelte';
 
   let { query, onopen }: { query: string; onopen: () => void } = $props();
 
   interface Result {
-    note: DriveItem;
+    note: Entry;
     snippet: string;
   }
 

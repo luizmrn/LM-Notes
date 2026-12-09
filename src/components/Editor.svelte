@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { readText, writeText, noteTitle, type DriveItem } from '../lib/drive';
-  import { vault } from '../lib/vault.svelte';
+  import { noteTitle } from '../lib/drive';
+  import { vault, type Entry } from '../lib/vault.svelte';
   import { render } from '../lib/markdown';
   import { untrack } from 'svelte';
 
-  let { note, ontag }: { note: DriveItem; ontag: (tag: string) => void } = $props();
+  let { note, ontag }: { note: Entry; ontag: (tag: string) => void } = $props();
 
   type Status = 'carregando' | 'salvo' | 'alterado' | 'salvando' | 'erro';
   type Mode = 'editar' | 'ver' | 'dividir';
@@ -40,34 +40,44 @@
 
   async function load() {
     const seq = ++loadSeq;
-    const cached = vault.contents[noteId];
-    if (cached !== undefined) {
-      content = saved = cached;
+    const local = vault.contents[noteId];
+    if (local !== undefined) {
+      content = saved = local;
       status = 'salvo';
+      return;
     }
+    // Ainda não está no aparelho: baixa do Drive.
     try {
-      const text = await readText(noteId);
-      if (seq !== loadSeq || content !== saved) return; // usuário já começou a editar
-      content = saved = text;
-      vault.setContent(vault.items[noteId] ?? note, text);
+      const text = await vault.ensureContent(noteId);
+      if (seq !== loadSeq) return;
+      content = saved = text ?? '';
       status = 'salvo';
     } catch (e) {
-      if (seq !== loadSeq || cached !== undefined) return;
+      if (seq !== loadSeq) return;
       status = 'erro';
-      errorMsg = (e as Error).message;
+      errorMsg = navigator.onLine
+        ? (e as Error).message
+        : 'Esta nota ainda não foi baixada para o aparelho. Conecte-se à internet para abri-la.';
     }
   }
+
+  // Se a nota mudou em outro aparelho e chegou pela sincronização, mostra a versão nova
+  // (desde que não haja edição pendente aqui).
+  $effect(() => {
+    const remote = vault.contents[noteId];
+    if (remote !== undefined && remote !== saved && content === saved && !timer) {
+      content = saved = remote;
+    }
+  });
 
   function onInput() {
     status = 'alterado';
     clearTimeout(timer);
-    timer = setTimeout(save, 1500); // salvamento automático
+    timer = setTimeout(save, 800); // salvamento automático no aparelho
   }
 
   async function persist(text: string) {
-    const updated = await writeText(noteId, text);
-    vault.upsert(updated);
-    vault.setContent(updated, text);
+    await vault.saveContent(noteId, text);
   }
 
   async function save() {
@@ -156,7 +166,7 @@
       aria-label="Título da nota"
     />
     <span class="status status-{status}" title={status === 'erro' ? errorMsg : ''}>
-      {status === 'erro' ? 'erro ao salvar' : status}
+      {status === 'erro' ? 'erro' : status}
     </span>
     <div class="modes" role="group" aria-label="Modo de exibição">
       <button class:on={mode === 'editar'} onclick={() => setMode('editar')} title="Editar">✏️</button>

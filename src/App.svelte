@@ -38,7 +38,8 @@
     phase = 'loading';
     try {
       if (!hasValidToken()) await requestToken(selectAccount);
-      await vault.init();
+      await vault.sync();
+      if (!vault.root) throw new Error(vault.syncError || 'Não foi possível acessar o Google Drive.');
       phase = 'ready';
     } catch (e) {
       loginError = (e as Error).message;
@@ -46,16 +47,66 @@
     }
   }
 
+  /** Botão de sincronizar: pede login de novo se o acesso expirou. */
+  async function syncNow() {
+    try {
+      if (!hasValidToken()) await requestToken();
+      await vault.sync();
+    } catch (e) {
+      vault.error = (e as Error).message;
+    }
+  }
+
   onMount(() => {
-    // Se já há um token desta sessão, entra direto.
-    if (hasValidToken()) void start();
+    // Abre direto com a cópia do aparelho, mesmo sem internet.
+    void vault.loadLocal().then((ok) => {
+      if (ok) {
+        phase = 'ready';
+        void vault.sync();
+      } else if (hasValidToken()) void start();
+    });
+    const onOnline = () => void vault.sync();
+    const onOffline = () => (vault.syncState = 'offline');
+    const onVisible = () => document.visibilityState === 'visible' && void vault.sync();
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    document.addEventListener('visibilitychange', onVisible);
+    const every = setInterval(() => void vault.sync(), 5 * 60_000);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+      document.removeEventListener('visibilitychange', onVisible);
+      clearInterval(every);
+    };
   });
 
   async function logout() {
+    const pend = vault.pendingChanges;
+    const msg = pend
+      ? `Há ${pend} alteração(ões) ainda não enviadas ao Drive, que serão perdidas. Sair mesmo assim?`
+      : 'Sair e apagar a cópia das notas guardada neste aparelho? (No Drive nada é apagado.)';
+    if (!confirm(msg)) return;
     await signOut();
-    vault.reset();
+    await vault.reset();
     phase = 'login';
   }
+
+  const syncLabel = $derived.by(() => {
+    switch (vault.syncState) {
+      case 'syncing':
+        return vault.pendingContent > 0 ? `Baixando ${vault.pendingContent}…` : 'Sincronizando…';
+      case 'pending':
+        return 'Alterações a enviar';
+      case 'offline':
+        return vault.pendingChanges ? `Offline · ${vault.pendingChanges} a enviar` : 'Offline';
+      case 'needs-login':
+        return 'Toque para sincronizar';
+      case 'error':
+        return 'Erro ao sincronizar';
+      default:
+        return 'Sincronizado';
+    }
+  });
 
   async function newNote() {
     try {
@@ -119,6 +170,20 @@
         </button>
         <button class="ghost" onclick={logout} title="Sair">Sair</button>
       </div>
+      <button
+        class="sync sync-{vault.syncState}"
+        onclick={syncNow}
+        title={vault.syncError || (vault.lastSync ? 'Última sincronização: ' + new Date(vault.lastSync).toLocaleString('pt-BR') : '')}
+      >
+        <span class="dot"></span>{syncLabel}
+      </button>
+      {#if vault.conflicts.length}
+        <p class="warn">
+          {vault.conflicts.length} nota(s) foram alteradas aqui e em outro aparelho. A versão deste aparelho
+          foi salva como cópia "(conflito …)".
+          <button class="link" onclick={() => (vault.conflicts = [])}>ok</button>
+        </p>
+      {/if}
       <div class="actions">
         <button class="primary small" onclick={newNote}>+ Nota</button>
         <button class="ghost small" onclick={newFolder}>+ Pasta</button>
