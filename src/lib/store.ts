@@ -67,6 +67,10 @@ export async function putBlob(id: string, blob: Blob) {
   await (await db()).put('blobs', blob, id);
 }
 
+export async function hasBlob(id: string): Promise<boolean> {
+  return (await (await db()).getKey('blobs', id)) !== undefined;
+}
+
 export async function getBlob(id: string): Promise<Blob | undefined> {
   return (await db()).get('blobs', id);
 }
