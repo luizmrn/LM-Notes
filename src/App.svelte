@@ -57,7 +57,21 @@
     }
   }
 
+  // Botão "Instalar app" (Chrome/Android oferece o evento beforeinstallprompt).
+  let installPrompt = $state<(Event & { prompt: () => Promise<void> }) | null>(null);
+  async function install() {
+    const p = installPrompt;
+    installPrompt = null;
+    await p?.prompt();
+  }
+
   onMount(() => {
+    const onBip = (e: Event) => {
+      e.preventDefault();
+      installPrompt = e as Event & { prompt: () => Promise<void> };
+    };
+    window.addEventListener('beforeinstallprompt', onBip);
+    window.addEventListener('appinstalled', () => (installPrompt = null));
     // Abre direto com a cópia do aparelho, mesmo sem internet.
     void vault.loadLocal().then((ok) => {
       if (ok) {
@@ -73,6 +87,7 @@
     document.addEventListener('visibilitychange', onVisible);
     const every = setInterval(() => void vault.sync(), 5 * 60_000);
     return () => {
+      window.removeEventListener('beforeinstallprompt', onBip);
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
       document.removeEventListener('visibilitychange', onVisible);
@@ -188,6 +203,9 @@
         <button class="primary small" onclick={newNote}>+ Nota</button>
         <button class="ghost small" onclick={newFolder}>+ Pasta</button>
       </div>
+      {#if installPrompt}
+        <button class="install" onclick={install}>⬇ Instalar app neste aparelho</button>
+      {/if}
       <div class="search">
         <input
           type="search"

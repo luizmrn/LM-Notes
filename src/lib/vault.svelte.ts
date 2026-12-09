@@ -324,6 +324,37 @@ class Vault {
     return e;
   }
 
+  /** Pasta de anexos da nota, criando se ainda não existir. */
+  async ensureAttachmentsFolder(noteId: string): Promise<Entry> {
+    const found = this.attachmentsFolder(noteId);
+    if (found) return found;
+    const n = this.items[noteId];
+    const folder = this.newEntry(drive.noteTitle(n) + drive.ATTACHMENTS_SUFFIX, n.parents![0], drive.FOLDER_MIME);
+    await this.saveEntry(folder);
+    return folder;
+  }
+
+  /** Arquivos na pasta de anexos de uma nota. */
+  attachments(noteId: string): Entry[] {
+    const f = this.attachmentsFolder(noteId);
+    if (!f) return [];
+    return Object.values(this.items)
+      .filter((i) => i.parents?.[0] === f.id && !drive.isFolder(i))
+      .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+  }
+
+  /** Acha um anexo pelo nome: primeiro nos anexos da nota, depois no cofre todo. */
+  findFile(name: string, noteId?: string): Entry | undefined {
+    const lower = name.toLowerCase();
+    if (noteId) {
+      const own = this.attachments(noteId).find((a) => a.name.toLowerCase() === lower);
+      if (own) return own;
+    }
+    return Object.values(this.items).find(
+      (i) => !drive.isFolder(i) && !drive.isNote(i) && i.name.toLowerCase() === lower
+    );
+  }
+
   /** Conteúdo de um arquivo: do aparelho ou baixado do Drive (e guardado). */
   async fileBlob(id: string): Promise<Blob | undefined> {
     const local = await store.getBlob(id);
@@ -584,6 +615,18 @@ class Vault {
       }
     };
     await Promise.all(Array.from({ length: 6 }, worker));
+
+    // Guarda no aparelho os anexos de até 15 MB, para abrir offline.
+    for (const e of Object.values(this.items)) {
+      if (!e.driveId || drive.isFolder(e) || drive.isNote(e)) continue;
+      if (Number(e.size ?? 0) > 15 * 1024 * 1024) continue;
+      if (await store.hasBlob(e.id)) continue;
+      try {
+        await store.putBlob(e.id, await drive.readBlob(e.driveId));
+      } catch {
+        /* tenta na próxima sincronização */
+      }
+    }
   }
 
   /** Cópias criadas por conflito nesta sessão (para avisar o usuário). */

@@ -34,6 +34,19 @@ const marked = new Marked({ gfm: true, breaks: true });
 marked.use({
   extensions: [
     {
+      // ![[arquivo.png]] ou ![[documento.pdf]]: anexo embutido (sintaxe do Obsidian)
+      name: 'embed',
+      level: 'inline',
+      start: (src) => src.indexOf('![['),
+      tokenizer(src) {
+        const m = /^!\[\[([^\[\]|]+?)(?:\|([^\[\]]+))?\]\]/.exec(src);
+        if (m) return { type: 'embed', raw: m[0], target: m[1].trim(), label: (m[2] ?? m[1]).trim() };
+      },
+      renderer(token) {
+        return `<span class="embed" data-file="${escapeHtml(token.target)}" data-label="${escapeHtml(token.label)}">📎 ${escapeHtml(token.label)}</span>`;
+      }
+    },
+    {
       name: 'wikilink',
       level: 'inline',
       start: (src) => src.indexOf('[['),
@@ -69,11 +82,19 @@ marked.use({
  */
 export function render(md: string, exists: (title: string) => boolean): string {
   const html = marked.parse(md, { async: false }) as string;
-  const clean = DOMPurify.sanitize(html, { ADD_ATTR: ['data-note', 'data-tag', 'target'] });
+  const clean = DOMPurify.sanitize(html, { ADD_ATTR: ['data-note', 'data-tag', 'data-file', 'data-label', 'target'] });
   const div = document.createElement('div');
   div.innerHTML = clean;
   for (const a of div.querySelectorAll<HTMLAnchorElement>('a.wikilink')) {
-    if (!exists(a.dataset.note ?? '')) a.classList.add('missing');
+    // [[arquivo.pdf]] sem "!" também aponta para um anexo.
+    if (/\.[a-z0-9]{1,5}$/i.test(a.dataset.note ?? '') && !/\.md$/i.test(a.dataset.note ?? '')) {
+      const span = document.createElement('span');
+      span.className = 'embed as-link';
+      span.dataset.file = a.dataset.note;
+      span.dataset.label = a.textContent ?? '';
+      span.textContent = '📎 ' + (a.textContent ?? '');
+      a.replaceWith(span);
+    } else if (!exists(a.dataset.note ?? '')) a.classList.add('missing');
   }
   for (const a of div.querySelectorAll<HTMLAnchorElement>('a[href]:not(.wikilink):not(.tag)')) {
     a.target = '_blank';

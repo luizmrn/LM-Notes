@@ -57,6 +57,21 @@ Configuração única no GitHub: **Settings > Pages > Build and deployment > Sou
 No Google Cloud, a origem `https://luizmrn.github.io` precisa estar em **Origens JavaScript
 autorizadas** do cliente OAuth.
 
+## Instalar no Android
+
+1. Abra https://luizmrn.github.io/LM-Notes/ no Chrome do celular e entre com o Google.
+2. Toque em **Instalar app neste aparelho** na barra lateral (ou, no menu ⋮ do Chrome,
+   **Adicionar à tela inicial > Instalar**).
+3. O LM Notes ganha ícone próprio e abre em tela cheia, inclusive sem internet.
+
+## Anexos
+
+- Na nota, toque em 📎 para escolher arquivos (PDF, imagens, qualquer tipo) ou em 📷 para tirar
+  uma foto. No computador também dá para colar (Ctrl+V) ou arrastar imagens para o texto.
+- Os arquivos vão para a pasta `<Nome da nota>.anexos` ao lado da nota, no Drive, e o texto ganha
+  `![[arquivo]]`, que mostra a imagem (ou um link para o PDF) na visualização.
+- Anexos de até 15 MB ficam guardados no aparelho para abrir offline.
+
 ## Offline e sincronização
 
 - O indicador abaixo de "LM-Notes" mostra o estado: **Sincronizado**, **Alterações a enviar**,
@@ -92,5 +107,6 @@ Outros comandos: `npm run build` (gera a versão final em `dist/`), `npm run che
   As mudanças sobem para o Drive sozinhas quando a conexão volta (e a cada 5 minutos, ao voltar
   para o app e logo depois de cada edição). Se a mesma nota mudou aqui e em outro aparelho, a
   versão do Drive é mantida e a deste aparelho é salva como "Nota (conflito …)".
-- [ ] **Etapa 4:** anexos (PDF, imagens, câmera), app instalável no Android e publicação no
-  GitHub Pages.
+- [x] **Etapa 4:** anexos (📎 arquivo, 📷 câmera, colar ou arrastar imagens) guardados em
+  `<Nota>.anexos/` e embutidos na nota com `![[arquivo]]`, visíveis também offline; app instalável
+  no Android e publicação no GitHub Pages.
