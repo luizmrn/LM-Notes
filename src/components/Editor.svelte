@@ -314,6 +314,7 @@
       <button class:on={mode === 'ver'} onclick={() => setMode('ver')} title="Visualizar">👁</button>
       <button class="wide-only" class:on={mode === 'dividir'} onclick={() => setMode('dividir')} title="Lado a lado">◫</button>
     </div>
+    <button class="ghost icon" onclick={() => (vault.moving = note)} title="Mover para…" aria-label="Mover para outra pasta">📁</button>
     <button class="ghost danger" onclick={remove} title="Mover para a lixeira">🗑</button>
   </header>
   {#if status === 'erro'}<p class="error">{errorMsg}</p>{/if}

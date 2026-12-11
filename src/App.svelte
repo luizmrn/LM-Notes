@@ -3,6 +3,8 @@
   import FolderTree from './components/FolderTree.svelte';
   import Editor from './components/Editor.svelte';
   import SearchResults from './components/SearchResults.svelte';
+  import MoveDialog from './components/MoveDialog.svelte';
+  import { dragLeave, dragOver, drop } from './lib/dnd';
   import { vault } from './lib/vault.svelte';
   import { hasValidToken, isConfigured, requestToken, signOut, signedInBefore } from './lib/auth';
 
@@ -180,7 +182,15 @@
   <div class="layout" class:sidebar-open={sidebarOpen}>
     <aside class="sidebar">
       <div class="sidebar-head">
-        <button class="vault-name" class:current={vault.currentFolderId === vault.root?.id} onclick={selectRoot}>
+        <button
+          class="vault-name"
+          class:current={vault.currentFolderId === vault.root?.id}
+          class:drop-target={!!vault.root && vault.dropTarget === vault.root.id}
+          onclick={selectRoot}
+          ondragover={(e) => vault.root && dragOver(e, vault.root.id)}
+          ondragleave={(e) => vault.root && dragLeave(e, vault.root.id)}
+          ondrop={(e) => vault.root && drop(e, vault.root.id)}
+        >
           📒 LM-Notes
         </button>
         <button class="ghost" onclick={logout} title="Sair">Sair</button>
@@ -230,6 +240,7 @@
         <nav class="tree-wrap">
           {#if tab === 'pastas'}
             <p class="muted where">Criando em: <strong>{currentFolderName}</strong></p>
+            <p class="muted where hint">Arraste para mudar de pasta, ou clique com o botão direito.</p>
             {#if vault.root}
               <FolderTree folderId={vault.root.id} onopen={closeOnMobile} />
             {/if}
@@ -262,4 +273,8 @@
       {/if}
     </section>
   </div>
+{/if}
+
+{#if vault.moving}
+  <MoveDialog item={vault.moving} onclose={() => (vault.moving = null)} />
 {/if}

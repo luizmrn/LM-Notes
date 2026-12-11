@@ -54,12 +54,27 @@ code { background: var(--bg-2); padding: 0 0.3em; border-radius: 4px; }
 .sidebar .error { margin: 0.3rem 0.8rem; }
 .tree-wrap { overflow: auto; flex: 1; padding-bottom: 1rem; }
 .tree { list-style: none; margin: 0; padding: 0; }
-.row { display: flex; align-items: center; gap: 0.3rem; width: 100%; text-align: left; padding: 0.35rem 0.5rem; border-radius: 0; }
+.row { -webkit-touch-callout: none; user-select: none; display: flex; align-items: center; gap: 0.3rem; width: 100%; text-align: left; padding: 0.35rem 0.5rem; border-radius: 0; }
 .row:hover { background: var(--hover); }
 .row.active { background: var(--accent); color: var(--accent-fg); }
 .row.folder.current { font-weight: 600; }
 .row .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chev { width: 0.9rem; display: inline-block; color: var(--muted); }
+.row.drop-target, .vault-name.drop-target { background: var(--accent); color: var(--accent-fg); }
+.row.drop-target .chev { color: inherit; }
+.where.hint { font-size: 0.75rem; margin-top: 0; }
+@media (hover: none) { .where.hint { display: none; } }
+.move-dialog { width: min(26rem, calc(100vw - 2rem)); max-height: min(34rem, calc(100vh - 3rem)); padding: 0; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); color: var(--fg); display: none; flex-direction: column; }
+.move-dialog[open] { display: flex; }
+.move-dialog::backdrop { background: rgba(0,0,0,0.4); }
+.move-dialog header { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.7rem 0.9rem; border-bottom: 1px solid var(--border); }
+.move-dialog header strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.move-dialog input { margin: 0.6rem 0.9rem 0; font: inherit; padding: 0.45rem 0.7rem; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--fg); }
+.move-dialog .error { margin: 0.5rem 0.9rem 0; }
+.move-dialog ul { list-style: none; margin: 0; padding: 0.4rem 0; overflow: auto; flex: 1; }
+.move-dialog .row { padding-top: 0.6rem; padding-bottom: 0.6rem; }
+.move-dialog .empty-msg { padding: 0.6rem 0.9rem; font-size: 0.9rem; }
+.move-dialog footer { padding: 0.6rem 0.9rem; border-top: 1px solid var(--border); }
 .empty { font-size: 0.85rem; padding: 0.2rem 0; }
 
 .sync { display: flex; align-items: center; gap: 0.45rem; margin: 0 0.7rem 0.2rem; padding: 0.25rem 0.5rem; font-size: 0.8rem; color: var(--muted); border-radius: 6px; }
