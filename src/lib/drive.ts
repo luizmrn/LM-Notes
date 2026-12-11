@@ -191,6 +191,19 @@ export async function rename(fileId: string, newName: string): Promise<DriveItem
   return res.json();
 }
 
+/** Tira o item das pastas `from` e coloca na pasta `to`. */
+export async function move(fileId: string, to: string, from: string[]): Promise<DriveItem> {
+  const params = new URLSearchParams({ addParents: to, fields: FIELDS });
+  const remove = from.filter((p) => p !== to);
+  if (remove.length) params.set('removeParents', remove.join(','));
+  const res = await request(`${API}/files/${encodeURIComponent(fileId)}?${params}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{}'
+  });
+  return res.json();
+}
+
 /** Move para a lixeira do Drive (recuperável por 30 dias). */
 export async function trash(fileId: string): Promise<void> {
   await request(`${API}/files/${encodeURIComponent(fileId)}?fields=id`, {

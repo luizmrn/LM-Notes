@@ -10,6 +10,8 @@ export interface Entry extends DriveItem {
   baseModified?: string;
   dirtyName?: boolean;
   dirtyContent?: boolean;
+  /** Mudou de pasta no aparelho e ainda precisa mover no Drive. */
+  dirtyParent?: boolean;
 }
 
 interface Schema extends DBSchema {

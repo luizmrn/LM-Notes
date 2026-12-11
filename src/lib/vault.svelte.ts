@@ -38,6 +38,10 @@ class Vault {
   openNoteId = $state<string | null>(null);
   openNote = $derived(this.openNoteId ? (this.items[this.openNoteId] ?? null) : null);
   error = $state<string | null>(null);
+  /** Item aberto na janela "Mover para…". */
+  moving = $state<Entry | null>(null);
+  /** Pasta sob o item sendo arrastado. */
+  dropTarget = $state<string | null>(null);
   /** Muda sempre que o índice de busca muda (para reatividade). */
   indexVersion = $state(0);
 
@@ -106,7 +110,7 @@ class Vault {
 
   /** Quantas mudanças locais ainda não foram para o Drive. */
   pendingChanges = $derived(
-    Object.values(this.items).filter((e) => !e.driveId || e.dirtyName || e.dirtyContent).length
+    Object.values(this.items).filter((e) => !e.driveId || e.dirtyName || e.dirtyContent || e.dirtyParent).length
   );
 
   children(folderId: string): Entry[] {
@@ -265,6 +269,66 @@ class Vault {
       await this.saveEntry({ ...att, name: drive.noteTitle({ ...e, name }) + drive.ATTACHMENTS_SUFFIX, dirtyName: !!att.driveId || undefined });
     }
     this.scheduleSync();
+  }
+
+  /** Pastas para onde o item pode ser movido (sem pastas de anexos, sem ele mesmo e subpastas). */
+  moveTargets(item: Entry): { folder: Entry; depth: number }[] {
+    const out: { folder: Entry; depth: number }[] = [];
+    const walk = (id: string, depth: number) => {
+      for (const c of this.children(id)) {
+        if (!drive.isFolder(c) || c.id === item.id) continue;
+        out.push({ folder: c, depth });
+        walk(c.id, depth + 1);
+      }
+    };
+    if (this.root) {
+      out.push({ folder: this.root, depth: 0 });
+      walk(this.root.id, 1);
+    }
+    return out;
+  }
+
+  /** Motivo pelo qual não dá para mover o item para a pasta, ou null se der. */
+  moveProblem(item: Entry, folderId: string): string | null {
+    const e = this.items[item.id];
+    const dest = this.items[folderId];
+    if (!e || !dest || !drive.isFolder(dest)) return 'Pasta de destino não encontrada.';
+    if (e.id === this.root?.id) return 'A pasta principal não pode ser movida.';
+    if (e.parents?.[0] === folderId) return 'Já está nessa pasta.';
+    for (let p: string | undefined = folderId; p; p = this.items[p]?.parents?.[0]) {
+      if (p === e.id) return 'Não dá para mover uma pasta para dentro dela mesma.';
+    }
+    const names = [e.name];
+    const att = drive.isNote(e) ? this.attachmentsFolder(e.id) : undefined;
+    if (att) names.push(att.name);
+    for (const n of names) {
+      const clash = Object.values(this.items).some(
+        (i) => i.parents?.[0] === folderId && i.name.toLowerCase() === n.toLowerCase()
+      );
+      if (clash) return `Já existe "${drive.noteTitle({ ...e, name: n })}" na pasta de destino.`;
+    }
+    return null;
+  }
+
+  /**
+   * Move uma nota (com sua pasta de anexos) ou uma pasta (com tudo dentro) para outra pasta.
+   * Os [[links]] continuam funcionando porque usam só o título da nota, que não muda.
+   */
+  async moveItem(item: Entry, folderId: string) {
+    const problem = this.moveProblem(item, folderId);
+    if (problem) throw new Error(problem);
+    const e = this.items[item.id];
+    const targets = [e];
+    if (drive.isNote(e)) {
+      const att = this.attachmentsFolder(e.id);
+      if (att) targets.push(att);
+    }
+    for (const t of targets) {
+      await this.saveEntry({ ...t, parents: [folderId], dirtyParent: !!t.driveId || undefined });
+    }
+    this.expanded[folderId] = true;
+    if (this.openNoteId === e.id) this.currentFolderId = folderId;
+    this.scheduleSync(500);
   }
 
   /** Pasta "<Nota>.anexos" ao lado da nota, se existir. */
@@ -499,6 +563,36 @@ class Vault {
         dirtyName: cur.name !== e.name || undefined
       });
     }
+
+    // 5. Movidos de pasta
+    await this.pushMoves();
+  }
+
+  /** Move no Drive o que mudou de pasta no aparelho. */
+  private async pushMoves() {
+    for (const e of Object.values(this.items)) {
+      if (!e.dirtyParent || !e.driveId) continue;
+      const to = this.driveIdOf(e.parents?.[0]);
+      if (!to) continue; // pasta de destino ainda não foi criada no Drive
+      let r: DriveItem;
+      try {
+        const remote = await drive.getMeta(e.driveId);
+        r = await drive.move(e.driveId, to, remote.parents ?? []);
+      } catch (err) {
+        if (!(err instanceof DriveError && err.status === 404)) throw err;
+        // Sumiu do Drive: o pull decide o que fazer.
+        await this.saveEntry({ ...this.items[e.id], dirtyParent: undefined });
+        continue;
+      }
+      const cur = this.items[e.id];
+      if (!cur) continue;
+      await this.saveEntry({
+        ...cur,
+        modifiedTime: r.modifiedTime,
+        baseModified: cur.dirtyContent ? cur.baseModified : r.modifiedTime,
+        dirtyParent: cur.parents?.[0] !== e.parents?.[0] || undefined
+      });
+    }
   }
 
   /** Envia ao Drive o que foi criado no aparelho (pais antes dos filhos). */
@@ -534,7 +628,8 @@ class Vault {
           modifiedTime: r.modifiedTime,
           baseModified: r.modifiedTime,
           dirtyName: cur.name !== r.name || undefined,
-          dirtyContent: changed || undefined
+          dirtyContent: changed || undefined,
+          dirtyParent: cur.parents?.[0] !== e.parents?.[0] || undefined
         });
         progress = true;
       }
@@ -569,7 +664,7 @@ class Vault {
         if (drive.isNote(r)) toFetch.push(id);
         continue;
       }
-      if (cur.dirtyContent || cur.dirtyName) continue; // mudou de novo aqui durante a sincronização
+      if (cur.dirtyContent || cur.dirtyName || cur.dirtyParent) continue; // mudou de novo aqui durante a sincronização
       const changed = cur.modifiedTime !== r.modifiedTime;
       if (changed || cur.name !== r.name || cur.parents?.[0] !== parent) {
         await this.saveEntry({ ...cur, name: r.name, parents: [parent], modifiedTime: r.modifiedTime, size: r.size });
@@ -582,7 +677,7 @@ class Vault {
 
     // Apagados ou movidos para fora do cofre em outro aparelho.
     const removed = Object.values(this.items).filter(
-      (e) => e.driveId && !seen.has(e.driveId) && !e.dirtyContent && !e.dirtyName
+      (e) => e.driveId && !seen.has(e.driveId) && !e.dirtyContent && !e.dirtyName && !e.dirtyParent
     );
     if (removed.length) {
       for (const e of removed) {
